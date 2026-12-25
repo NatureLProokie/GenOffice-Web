@@ -1,0 +1,93 @@
+import { webContents } from 'electron'
+import {readDeckModel} from '@genoffice/backend-core/slides-automation'
+import { applySessionTxn, saveSessionDeckTo } from '../../../../slides/src/main/slides-main'
+import { attachedIds, sessions, type Session } from '../../../../slides/src/main/session-state'
+import type { SlidesControl, SlidesTxnRequest } from './tools/slides-tools'
+
+/**
+ * Shell-main half of the MCP → slides bridge.
+ *
+ * Unlike docs, a slides editing session lives in the main process (keyed by the
+ * tab's webContents id), so there is no renderer protocol here: the control
+ * opens a blank slides tab, waits for the session the renderer's boot pull
+ * creates (`slides:new-blank`), then drives it through the same functions the
+ * app's own `slides:apply-txn` and save pipeline use. Every transaction lands
+ * in the session's undo history and journal, and the tab re-renders live.
+ */
+
+const READY_TIMEOUT_MS = 20_000
+/** the session a tab's renderer creates on boot; the renderer applies the blank deck right after */
+async function waitSession(wcId: number): Promise<Session> {
+  const deadline = Date.now() + READY_TIMEOUT_MS
+  for (;;) {
+    const session = sessions.get(wcId)
+    if (session) return session
+    const wc = webContents.fromId(wcId)
+    if (!wc || wc.isDestroyed()) {
+      throw new Error('the presentation tab was closed before it became ready')
+    }
+    if (Date.now() > deadline) {
+      throw new Error(`the presentation did not become ready within ${READY_TIMEOUT_MS}ms`)
+    }
+    await new Promise((resolve) => setTimeout(resolve, 100))
+  }
+}
+
+function requireSession(wcId: number): Session {
+  const session = sessions.get(wcId)
+  if (!session) {
+    throw new Error('the deck session is gone — its tab was closed; call create_session again')
+  }
+  return session
+}
+
+export interface SlidesBridgeDeps {
+  /** open a fresh blank slides tab; returns its webContents id */
+  openBlankTab: () => number
+  /** close a blank tab whose session never became ready, so a failed create_session leaves no orphan */
+  abandonBlankTab?: (wcId: number) => void
+}
+
+export function createSlidesControl(deps: SlidesBridgeDeps): SlidesControl {
+  return {
+    openBlankTab: async () => {
+      const wcId = await deps.openBlankTab()
+      try {
+        await waitSession(wcId)
+      } catch (error) {
+        deps.abandonBlankTab?.(wcId)
+        throw error
+      }
+      return wcId
+    },
+    runTxn: async (wcId: number, req: SlidesTxnRequest) => {
+      const session = requireSession(wcId)
+      const result = applySessionTxn(wcId, req as Parameters<typeof applySessionTxn>[1])
+      if (!result) throw new Error('the deck session is gone — call create_session again')
+      // The ordinary `slides:apply-txn` path has an originating renderer that
+      // applies its own IPC return value; MCP runs in the main process, so the
+      // tab would never hear about the change — scheduleDeckBroadcast no-ops
+      // for single-window sessions. Push the fresh render to the tab ourselves
+      // (multi-window sessions already get the scheduled broadcast).
+      if (result.applied && result.slides) {
+        const ids = attachedIds(session)
+        if (ids.length < 2) {
+          const payload = {
+            slides: result.slides,
+            size: { cx: session.opened.deck.size.cx, cy: session.opened.deck.size.cy },
+          }
+          for (const id of ids) webContents.fromId(id)?.send('slides:deck-changed', payload)
+        }
+      }
+      // The render tree was only needed for the canvas push above: it carries
+      // base64 dataUrls for pictures and fills, so echoing it in the tool result
+      // would put the whole deck (and its images) into the agent's context on
+      // every op. The agent sees the transaction outcome; read_deck is the model
+      // readout.
+      const { slides: _renderTree, ...summary } = result
+      return summary
+    },
+    readDeck: async (wcId: number) => readDeckModel(requireSession(wcId)),
+    saveDeck: (wcId,filePath,overwrite)=>saveSessionDeckTo(wcId,filePath,overwrite),
+  }
+}

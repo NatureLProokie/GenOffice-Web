@@ -1,0 +1,42 @@
+/* Quote block on a user bubble: the document selection the message targeted.
+   Drawn as a quotation is drawn everywhere - a thin rule down its leading
+   edge - and kept neutral: a grey rule and quiet ink, no accent colour, dot
+   or glyph, so the message under it is the part that speaks. */
+.ai-msg-scope {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-bottom: 8px;
+  padding-inline-start: 10px;
+  white-space: normal;
+}
+
+/* the rule: its own box rather than a border, so both ends are rounded */
+.ai-msg-scope::before {
+  content: '';
+  position: absolute;
+  inset-block: 2px;
+  inset-inline-start: 0;
+  width: 2px;
+  border-radius: 1px;
+  background: var(--color-border-strong);
+}
+
+.ai-msg-scope-label {
+  font-size: var(--text-caption);
+  font-weight: 500;
+  line-height: 18px;
+  color: var(--color-text-secondary);
+}
+
+.ai-msg-scope-text {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  font-size: var(--text-caption);
+  line-height: 1.45;
+  color: var(--color-text-secondary);
+  word-break: break-word;
+}

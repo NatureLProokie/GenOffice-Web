@@ -1,0 +1,11 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "paths": {
+      "@genoffice/api-contract": ["../api-contract/src/index.ts"],
+      "@genoffice/electron-utils/openable-files": ["../electron-utils/src/openable-files.ts"],
+      "@genoffice/file-parse": ["../file-parse/src/index.ts"]
+    }
+  },
+  "include": ["src", "tests", "vitest.config.ts", "../../packages/pdf2docx/src/bidi-js.d.ts"]
+}

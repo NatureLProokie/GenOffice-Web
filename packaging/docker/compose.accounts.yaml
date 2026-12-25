@@ -1,0 +1,70 @@
+name: genoffice
+services:
+  init:
+    image: node:22-bookworm-slim
+    volumes:
+      - database-key:/db
+      - web-key:/login
+    command:
+      - node
+      - -e
+      - |
+        const fs = require('node:fs')
+        for (const file of ['/db/password','/login/password']) {
+          if (!fs.existsSync(file)) fs.writeFileSync(file,require('node:crypto').randomBytes(32).toString('hex'),{mode:0o600,flag:'wx'})
+          fs.chownSync(file, file.startsWith('/db/') ? 70 : 1000, 70)
+          fs.chmodSync(file,0o640)
+        }
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    depends_on:
+      init: {condition: service_completed_successfully}
+    environment:
+      POSTGRES_PASSWORD_FILE: /db/password
+      POSTGRES_DB: genoffice
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - database-key:/db:ro
+      - web-key:/login:ro
+      - ./init-accounts.sh:/docker-entrypoint-initdb.d/01-accounts.sh:ro
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -h 127.0.0.1 -U postgres -d genoffice']
+      interval: 3s
+      timeout: 3s
+      retries: 30
+    networks: [database]
+  web:
+    image: ${GENOFFICE_ACCOUNT_IMAGE:-genoffice-web:accounts}
+    init: true
+    user: '0:0'
+    cap_drop: [ALL]
+    cap_add: [SETUID, SETGID, CHOWN, DAC_OVERRIDE, KILL]
+    security_opt: [no-new-privileges:true]
+    entrypoint: [node, apps/shell/out/accounts.cjs]
+    restart: unless-stopped
+    depends_on:
+      postgres: {condition: service_healthy}
+    environment:
+      GENOFFICE_WEB_PUBLIC_PORT: ${GENOFFICE_PORT:-8931}
+      GENOFFICE_LANG: ${GENOFFICE_LANG:-zh}
+      PGHOST: postgres
+      PGUSER: office_app
+      PGDATABASE: genoffice
+    ports: ['127.0.0.1:${GENOFFICE_PORT:-8931}:8931']
+    volumes:
+      - workspaces:/srv/workspaces
+      - web-key:/login:ro
+    networks: [default, database]
+    healthcheck:
+      test: ['CMD','node','-e',"fetch('http://127.0.0.1:8931/health').then(r=>process.exit(r.ok?0:1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+networks:
+  database: { internal: true }
+volumes:
+  pgdata:
+  web-key:
+  database-key:
+  workspaces:

@@ -1,0 +1,28 @@
+{
+  "name": "@genoffice/backend-adapter-electron",
+  "version": "0.1.0",
+  "license": "Apache-2.0",
+  "private": true,
+  "type": "module",
+  "description": "Electron ipcMain adapter that exposes backend-core methods to desktop renderers",
+  "exports": {
+    ".": "./src/index.ts",
+    "./ai-provider": "./src/ai-provider.ts",
+    "./html-docx": "./src/html-docx.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "dependencies": {
+    "@genoffice/backend-core": "*",
+    "@genoffice/api-contract": "*",
+    "@genoffice/html2docx": "*"
+  },
+  "devDependencies": {
+    "@types/node": "^24.10.1",
+    "typescript": "^5.9.3",
+    "vitest": "^4.1.12"
+  }
+}

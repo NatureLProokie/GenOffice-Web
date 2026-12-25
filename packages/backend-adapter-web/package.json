@@ -1,0 +1,33 @@
+{
+  "name": "@genoffice/backend-adapter-web",
+  "version": "0.1.0",
+  "license": "Apache-2.0",
+  "private": true,
+  "type": "module",
+  "description": "Web/HTTP/WebSocket adapter that exposes backend-core methods to browsers and headless Node deployments",
+  "exports": {
+    ".": "./src/index.ts",
+    "./account-gateway": "./src/account-gateway.ts",
+    "./node-renderer": "./src/node-renderer.ts",
+    "./static-html": "./src/static-html.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "dependencies": {
+    "@genoffice/api-contract": "*",
+    "@genoffice/backend-core": "*",
+    "@genoffice/html2docx": "*",
+    "@genoffice/pptx-render": "*",
+    "playwright-core": "^1.62.1",
+    "ws": "^8.23.1"
+  },
+  "devDependencies": {
+    "@types/node": "^24.10.1",
+    "@types/ws": "^8.18.2",
+    "typescript": "^5.9.3",
+    "vitest": "^4.1.12"
+  }
+}

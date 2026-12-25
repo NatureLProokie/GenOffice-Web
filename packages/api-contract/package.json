@@ -1,0 +1,36 @@
+{
+  "name": "@genoffice/api-contract",
+  "version": "0.1.0",
+  "license": "Apache-2.0",
+  "private": true,
+  "type": "module",
+  "description": "Transport-agnostic backend API contract shared by the Electron and Web adapters (pure TS, no runtime deps)",
+  "dependencies": {
+    "@genoffice/pptx-engine": "*",
+    "@genoffice/project-store": "*"
+  },
+  "exports": {
+    ".": "./src/index.ts",
+    "./serialize": "./src/serialize.ts",
+    "./board-picture": "./src/board-picture.ts",
+    "./docs-keybindings": "./src/docs-keybindings.ts",
+    "./markdown": "./src/markdown.ts",
+    "./markdown-theme": "./src/markdown-theme.ts",
+    "./markdown-page": "./src/markdown-page.ts",
+    "./markdown-export-image-mime": "./src/markdown-export-image-mime.ts",
+    "./pdf-editing": "./src/pdf-editing.ts",
+    "./html": "./src/html.ts",
+    "./html-rpc": "./src/html-rpc.ts",
+    "./integrations": "./src/integrations.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "devDependencies": {
+    "@types/node": "^24.10.1",
+    "typescript": "^5.9.3",
+    "vitest": "^4.1.12"
+  }
+}

@@ -1,0 +1,37 @@
+import { createRequire } from 'node:module'
+import { dirname, join } from 'node:path'
+import react from '@vitejs/plugin-react'
+import { defineConfig } from 'electron-vite'
+import { normalizePath } from 'vite'
+import { viteStaticCopy } from 'vite-plugin-static-copy'
+
+// Non-embedded CMaps/standard fonts (e.g. CJK) need pdfjs data dirs, shipped with renderer output
+const require = createRequire(import.meta.url)
+const pdfjsRoot = dirname(dirname(require.resolve('pdfjs-dist/package.json')))
+// vite-plugin-static-copy globs require POSIX separators; join() breaks on Windows
+const pdfjsDir = (sub: string) => normalizePath(join(pdfjsRoot, 'pdfjs-dist', sub))
+
+export default defineConfig({
+  // Workspace dependencies ship TypeScript source, including their subpath exports.
+  main: {
+    build: { externalizeDeps: false },
+  },
+  // Sandboxed preloads cannot require workspace or third-party packages.
+  preload: { build: { externalizeDeps: false } },
+  renderer: {
+    plugins: [
+      react(),
+      viteStaticCopy({
+        targets: [
+          { src: pdfjsDir('cmaps'), dest: 'pdfjs' },
+          { src: pdfjsDir('standard_fonts'), dest: 'pdfjs' },
+          { src: pdfjsDir('wasm'), dest: 'pdfjs' },
+        ],
+      }),
+    ],
+    server: {
+      port: Number(process.env.PDF_DEV_PORT) || 5176,
+      strictPort: Boolean(process.env.PDF_DEV_PORT),
+    },
+  },
+})
